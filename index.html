@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DepthVision AI - 2D to 3D Converter</title>
+    <meta name="description" content="Convert 2D images into realistic 3D-style images using AI depth estimation and image processing.">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#6366f1',
+                        secondary: '#a855f7',
+                        dark: '#0f172a',
+                        light: '#f8fafc',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-light dark:bg-dark text-slate-800 dark:text-slate-200 transition-colors duration-300 font-sans min-h-screen flex flex-col relative overflow-x-hidden">
+
+    <!-- Dynamic Background -->
+    <div class="fixed inset-0 z-[-1] pointer-events-none">
+        <div class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-primary/20 blur-[120px] mix-blend-screen dark:mix-blend-lighten animate-blob"></div>
+        <div class="absolute top-[20%] right-[-10%] w-[50%] h-[50%] rounded-full bg-secondary/20 blur-[120px] mix-blend-screen dark:mix-blend-lighten animate-blob animation-delay-2000"></div>
+        <div class="absolute bottom-[-20%] left-[20%] w-[60%] h-[60%] rounded-full bg-blue-500/20 blur-[120px] mix-blend-screen dark:mix-blend-lighten animate-blob animation-delay-4000"></div>
+    </div>
+
+    <!-- Navbar -->
+    <header class="glass-nav sticky top-0 z-50 px-6 py-4 border-b border-white/10">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-bold">DV</div>
+                <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">DepthVision AI</h1>
+            </div>
+            <nav class="hidden md:flex items-center gap-6">
+                <a href="#home" class="hover:text-primary transition-colors">Home</a>
+                <a href="#features" class="hover:text-primary transition-colors">Features</a>
+                <a href="#about" class="hover:text-primary transition-colors">About Project</a>
+            </nav>
+            <div class="flex items-center gap-4">
+                <button id="theme-toggle" class="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors" aria-label="Toggle Theme">
+                    <!-- Sun Icon -->
+                    <svg id="theme-icon-light" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                    <!-- Moon Icon -->
+                    <svg id="theme-icon-dark" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl mx-auto w-full px-6 py-12 flex flex-col gap-16">
+        
+        <!-- Hero Section -->
+        <section id="home" class="text-center flex flex-col items-center justify-center pt-10 pb-8 fade-in-up">
+            <h2 class="text-5xl md:text-7xl font-extrabold mb-6 tracking-tight">
+                Turn <span class="bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">2D Images</span> into <br class="hidden md:block" /> Immersive 3D
+            </h2>
+            <p class="text-lg md:text-xl text-slate-600 dark:text-slate-400 max-w-2xl mb-10">
+                Experience the magic of AI. Upload any standard 2D image and watch as our advanced depth estimation models breathe life into it with realistic 3D parallax effects.
+            </p>
+            <a href="#upload-section" class="px-8 py-4 rounded-full bg-gradient-to-r from-primary to-secondary text-white font-semibold text-lg hover:shadow-lg hover:shadow-primary/50 transition-all transform hover:-translate-y-1">
+                Start Converting Now
+            </a>
+        </section>
+
+        <!-- Notification Area -->
+        <div id="notification-container" class="fixed top-24 right-6 z-50 flex flex-col gap-2"></div>
+
+        <!-- Main Interaction Area -->
+        <section id="upload-section" class="w-full max-w-4xl mx-auto glass-card rounded-3xl p-8 shadow-2xl relative overflow-hidden fade-in-up delay-200">
+            
+            <!-- Upload View -->
+            <div id="view-upload" class="flex flex-col items-center justify-center text-center py-12 transition-opacity duration-500">
+                <div id="drop-zone" class="w-full border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-primary dark:hover:border-primary rounded-2xl p-12 transition-colors cursor-pointer bg-slate-50/50 dark:bg-slate-900/50 group relative">
+                    <input type="file" id="file-input" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                    <svg class="w-16 h-16 mx-auto mb-4 text-slate-400 group-hover:text-primary transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                    <h3 class="text-xl font-semibold mb-2">Drag & Drop your image here</h3>
+                    <p class="text-slate-500 dark:text-slate-400">or click to browse from your device</p>
+                    <p class="text-xs text-slate-400 dark:text-slate-500 mt-4">Supports JPG, PNG, WebP (Max 5MB)</p>
+                </div>
+                
+                <!-- Recent History (Optional display inside upload card) -->
+                <div id="history-section" class="mt-8 w-full hidden">
+                    <h4 class="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-4 text-left">Recent Uploads</h4>
+                    <div class="flex gap-4 overflow-x-auto pb-4 custom-scrollbar" id="history-container">
+                        <!-- History items injected here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Preview View -->
+            <div id="view-preview" class="hidden flex-col items-center justify-center py-6">
+                <div class="w-full max-w-md rounded-xl overflow-hidden shadow-lg mb-8 relative group">
+                    <img id="preview-image" src="" alt="Preview" class="w-full h-auto object-cover max-h-[400px]">
+                    <button id="btn-cancel-upload" class="absolute top-2 right-2 bg-black/50 hover:bg-red-500 text-white rounded-full p-2 backdrop-blur-sm transition-colors" title="Cancel">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+                
+                <!-- Processing Controls -->
+                <div class="w-full max-w-md flex flex-col gap-4">
+                    <button id="btn-generate" class="w-full py-3 rounded-xl bg-gradient-to-r from-primary to-secondary text-white font-semibold text-lg hover:opacity-90 transition-opacity flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                        Generate 3D Image
+                    </button>
+                    
+                    <!-- Progress Section -->
+                    <div id="processing-status" class="hidden flex-col items-center mt-4">
+                        <p id="processing-text" class="text-sm font-medium mb-2">Initializing AI Model...</p>
+                        <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div id="progress-bar" class="h-full bg-gradient-to-r from-primary to-secondary w-0 transition-all duration-300"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results View -->
+            <div id="view-results" class="hidden flex-col">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-2xl font-bold">3D Visualization</h3>
+                    <button id="btn-reset" class="text-sm px-4 py-2 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors font-medium">Start Over</button>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Left: 3D Interactive View -->
+                    <div class="flex flex-col gap-4">
+                        <div class="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-inner bg-black/5 aspect-square relative cursor-move" id="3d-container">
+                            <!-- Three.js Canvas will be injected here -->
+                            <div id="viewer-hint" class="absolute bottom-4 left-0 right-0 text-center text-white/70 text-xs pointer-events-none drop-shadow-md z-10">Hover / Drag to interact</div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button id="btn-download-3d" class="flex-1 py-2 bg-primary hover:bg-primary/90 text-white rounded-lg transition-colors flex items-center justify-center gap-2 text-sm font-medium">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                Save Viewport
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right: Comparison -->
+                    <div class="flex flex-col gap-6">
+                        <div class="flex flex-col gap-2">
+                            <h4 class="text-sm font-semibold text-slate-500 uppercase tracking-wide">Original Image</h4>
+                            <img id="result-original" src="" class="rounded-xl object-cover w-full max-h-48 shadow-sm">
+                        </div>
+                        <div class="flex flex-col gap-2">
+                            <h4 class="text-sm font-semibold text-slate-500 uppercase tracking-wide">Generated Depth Map</h4>
+                            <div class="relative group">
+                                <img id="result-depthmap" src="" class="rounded-xl object-cover w-full max-h-48 shadow-sm filter grayscale">
+                                <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl flex items-center justify-center">
+                                    <button id="btn-download-depth" class="px-4 py-2 bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white rounded-lg transition-colors text-sm font-medium flex items-center gap-2">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                        Download Map
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Share button -->
+                        <div class="mt-auto">
+                            <button id="btn-share" class="w-full py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm font-medium">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
+                                Share Result
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Features & Info -->
+        <section id="features" class="grid grid-cols-1 md:grid-cols-3 gap-8 py-12 max-w-5xl mx-auto w-full fade-in-up delay-300">
+            <div class="glass-card p-6 rounded-2xl flex flex-col items-center text-center hover:-translate-y-2 transition-transform">
+                <div class="w-12 h-12 rounded-full bg-primary/20 text-primary flex items-center justify-center mb-4">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                </div>
+                <h3 class="text-xl font-bold mb-2">On-Device AI</h3>
+                <p class="text-slate-500 dark:text-slate-400 text-sm">Processing happens right in your browser using Transformers.js. No images are uploaded to external servers ensuring 100% privacy.</p>
+            </div>
+            <div class="glass-card p-6 rounded-2xl flex flex-col items-center text-center hover:-translate-y-2 transition-transform">
+                <div class="w-12 h-12 rounded-full bg-secondary/20 text-secondary flex items-center justify-center mb-4">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path></svg>
+                </div>
+                <h3 class="text-xl font-bold mb-2">Immersive Parallax</h3>
+                <p class="text-slate-500 dark:text-slate-400 text-sm">We utilize WebGL and Three.js to map the generated depth data onto your image, creating a stunning interactive 3D effect.</p>
+            </div>
+            <div class="glass-card p-6 rounded-2xl flex flex-col items-center text-center hover:-translate-y-2 transition-transform">
+                <div class="w-12 h-12 rounded-full bg-blue-500/20 text-blue-500 flex items-center justify-center mb-4">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                </div>
+                <h3 class="text-xl font-bold mb-2">High Quality Export</h3>
+                <p class="text-slate-500 dark:text-slate-400 text-sm">Download the generated depth maps or save snapshots of your 3D view to share with friends and use in other projects.</p>
+            </div>
+        </section>
+        
+        <!-- Resume / Project Details -->
+        <section id="about" class="max-w-4xl mx-auto w-full glass-card p-8 rounded-3xl mt-8 fade-in-up delay-400">
+            <h3 class="text-2xl font-bold mb-6 border-b border-slate-200 dark:border-slate-800 pb-4">Project Details</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div>
+                    <h4 class="font-semibold text-lg mb-2">Project Description</h4>
+                    <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
+                        DepthVision AI is a sophisticated web application that transforms standard 2D photographs into interactive 3D visualizations. It utilizes a state-of-the-art Monocular Depth Estimation model running entirely on the client-side to generate a precise depth map. This map is then used as a displacement map in a WebGL environment to create realistic parallax effects.
+                    </p>
+                </div>
+                <div class="flex flex-col gap-4">
+                    <div>
+                        <h4 class="font-semibold text-lg mb-2">Technology Used</h4>
+                        <div class="flex flex-wrap gap-2">
+                            <span class="px-3 py-1 bg-slate-200 dark:bg-slate-800 rounded-full text-xs font-medium">Vanilla JavaScript</span>
+                            <span class="px-3 py-1 bg-slate-200 dark:bg-slate-800 rounded-full text-xs font-medium">Tailwind CSS</span>
+                            <span class="px-3 py-1 bg-slate-200 dark:bg-slate-800 rounded-full text-xs font-medium">Transformers.js</span>
+                            <span class="px-3 py-1 bg-slate-200 dark:bg-slate-800 rounded-full text-xs font-medium">Three.js</span>
+                            <span class="px-3 py-1 bg-slate-200 dark:bg-slate-800 rounded-full text-xs font-medium">WebGL</span>
+                        </div>
+                    </div>
+                    <div>
+                        <h4 class="font-semibold text-lg mb-2">Performance Metrics</h4>
+                        <ul class="text-sm text-slate-600 dark:text-slate-400 space-y-1">
+                            <li>• Zero server-side processing overhead</li>
+                            <li>• Model cached in browser via IndexedDB</li>
+                            <li>• Responsive 60fps 3D rendering</li>
+                            <li>• Fully responsive layout design</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto py-8 text-center text-slate-500 dark:text-slate-400 text-sm border-t border-slate-200 dark:border-slate-800 glass-nav">
+        <p>&copy; 2026 DepthVision AI. Built with ❤️ for the portfolio.</p>
+    </footer>
+
+    <!-- Import Map for Three.js dependencies -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"
+            }
+        }
+    </script>
+    
+    <!-- Application Script (Module) -->
+    <script type="module">
+import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.14.0';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+
+// Configuration for Transformers.js
+env.allowLocalModels = false;
+env.useBrowserCache = true;
+
+// DOM Elements
+const themeToggleBtn = document.getElementById('theme-toggle');
+const themeIconLight = document.getElementById('theme-icon-light');
+const themeIconDark = document.getElementById('theme-icon-dark');
+const htmlEl = document.documentElement;
+
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+const viewUpload = document.getElementById('view-upload');
+const viewPreview = document.getElementById('view-preview');
+const viewResults = document.getElementById('view-results');
+const previewImage = document.getElementById('preview-image');
+const btnCancelUpload = document.getElementById('btn-cancel-upload');
+const btnGenerate = document.getElementById('btn-generate');
+const processingStatus = document.getElementById('processing-status');
+const processingText = document.getElementById('processing-text');
+const progressBar = document.getElementById('progress-bar');
+const btnReset = document.getElementById('btn-reset');
+
+const resultOriginal = document.getElementById('result-original');
+const resultDepthmap = document.getElementById('result-depthmap');
+const container3D = document.getElementById('3d-container');
+
+// State
+let originalImageFile = null;
+let originalImageUrl = null;
+let depthMapUrl = null;
+let depthEstimator = null;
+let isProcessing = false;
+
+// Theme Handling
+function initTheme() {
+    if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        htmlEl.classList.add('dark');
+        themeIconDark.classList.add('hidden');
+        themeIconLight.classList.remove('hidden');
+    } else {
+        htmlEl.classList.remove('dark');
+        themeIconLight.classList.add('hidden');
+        themeIconDark.classList.remove('hidden');
+    }
+}
+
+themeToggleBtn.addEventListener('click', () => {
+    htmlEl.classList.toggle('dark');
+    const isDark = htmlEl.classList.contains('dark');
+    localStorage.theme = isDark ? 'dark' : 'light';
+    
+    if (isDark) {
+        themeIconDark.classList.add('hidden');
+        themeIconLight.classList.remove('hidden');
+    } else {
+        themeIconLight.classList.add('hidden');
+        themeIconDark.classList.remove('hidden');
+    }
+});
+
+// Notifications
+function showNotification(message, type = 'success') {
+    const container = document.getElementById('notification-container');
+    const notif = document.createElement('div');
+    const bgClass = type === 'success' ? 'bg-green-500' : (type === 'error' ? 'bg-red-500' : 'bg-primary');
+    
+    notif.className = `${bgClass} text-white px-6 py-3 rounded-xl shadow-lg transform transition-all duration-300 translate-y-[-20px] opacity-0 flex items-center gap-2`;
+    notif.innerHTML = `
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+        <span class="text-sm font-medium">${message}</span>
+    `;
+    
+    container.appendChild(notif);
+    
+    // Animate in
+    requestAnimationFrame(() => {
+        notif.classList.remove('translate-y-[-20px]', 'opacity-0');
+        notif.classList.add('translate-y-0', 'opacity-100');
+    });
+    
+    // Remove after 3 seconds
+    setTimeout(() => {
+        notif.classList.remove('translate-y-0', 'opacity-100');
+        notif.classList.add('translate-y-[-20px]', 'opacity-0');
+        setTimeout(() => notif.remove(), 300);
+    }, 3000);
+}
+
+// File Upload Handling
+function handleFileSelect(file) {
+    if (!file || !file.type.startsWith('image/')) {
+        showNotification('Please select a valid image file', 'error');
+        return;
+    }
+    
+    originalImageFile = file;
+    originalImageUrl = URL.createObjectURL(file);
+    
+    previewImage.src = originalImageUrl;
+    
+    // Switch Views
+    viewUpload.classList.add('hidden');
+    viewPreview.classList.remove('hidden');
+    viewPreview.style.display = 'flex';
+}
+
+fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+        handleFileSelect(e.target.files[0]);
+    }
+});
+
+// Drag & Drop
+['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+    dropZone.addEventListener(eventName, preventDefaults, false);
+});
+
+function preventDefaults(e) {
+    e.preventDefault();
+    e.stopPropagation();
+}
+
+['dragenter', 'dragover'].forEach(eventName => {
+    dropZone.addEventListener(eventName, () => {
+        dropZone.classList.add('border-primary', 'bg-primary/5');
+    }, false);
+});
+
+['dragleave', 'drop'].forEach(eventName => {
+    dropZone.addEventListener(eventName, () => {
+        dropZone.classList.remove('border-primary', 'bg-primary/5');
+    }, false);
+});
+
+dropZone.addEventListener('drop', (e) => {
+    let dt = e.dataTransfer;
+    let files = dt.files;
+    if (files.length > 0) {
+        handleFileSelect(files[0]);
+    }
+});
+
+btnCancelUpload.addEventListener('click', () => {
+    originalImageFile = null;
+    if (originalImageUrl) URL.revokeObjectURL(originalImageUrl);
+    originalImageUrl = null;
+    
+    fileInput.value = '';
+    viewPreview.classList.add('hidden');
+    viewUpload.classList.remove('hidden');
+    
+    // Reset processing state
+    processingStatus.classList.add('hidden');
+    btnGenerate.classList.remove('hidden');
+    progressBar.style.width = '0%';
+});
+
+btnReset.addEventListener('click', () => {
+    btnCancelUpload.click();
+    viewResults.classList.add('hidden');
+    viewUpload.classList.remove('hidden');
+    
+    // Cleanup 3D
+    container3D.innerHTML = '<div id="viewer-hint" class="absolute bottom-4 left-0 right-0 text-center text-white/70 text-xs pointer-events-none drop-shadow-md z-10">Hover / Drag to interact</div>';
+    if (depthMapUrl) URL.revokeObjectURL(depthMapUrl);
+});
+
+// AI Processing & Fallback
+async function initModel() {
+    if (depthEstimator) return true;
+    
+    try {
+        processingText.innerText = 'Loading Depth Estimation Model...';
+        // Specify wasm paths explicitly to help with file:// execution
+        env.backends.onnx.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.14.0/dist/';
+        
+        depthEstimator = await pipeline('depth-estimation', 'Xenova/depth-anything-small-hf', {
+            progress_callback: (x) => {
+                if (x.status === 'progress' || x.status === 'download') {
+                    // Download progress sometimes comes as 'download'
+                    let p = x.progress || ((x.loaded / x.total) * 100);
+                    if (p) progressBar.style.width = `${p}%`;
+                }
+            }
+        });
+        return true;
+    } catch (error) {
+        console.warn("AI Model failed to load (likely due to local file:// restrictions). Using fallback algorithm.", error);
+        return false;
+    }
+}
+
+// Fallback algorithm: Creates a depth map based on image luminance and a vignette
+function generateFallbackDepthMap(imgSrc, callback) {
+    const img = new Image();
+    img.crossOrigin = "Anonymous";
+    img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imgData.data;
+        
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+        const maxDist = Math.sqrt(centerX*centerX + centerY*centerY);
+        
+        for (let i = 0; i < data.length; i += 4) {
+            const r = data[i];
+            const g = data[i+1];
+            const b = data[i+2];
+            
+            // Calculate luminance (brightness)
+            const luminance = 0.299*r + 0.587*g + 0.114*b;
+            
+            // Calculate distance to center (vignette effect to make edges recede)
+            const x = (i / 4) % canvas.width;
+            const y = Math.floor((i / 4) / canvas.width);
+            const dist = Math.sqrt(Math.pow(x - centerX, 2) + Math.pow(y - centerY, 2));
+            const distFactor = 1 - (dist / maxDist); // 1 at center, 0 at edges
+            
+            // Combine luminance and distance for a faux depth map
+            const depth = (luminance * 0.6) + (distFactor * 255 * 0.4);
+            
+            data[i] = depth;
+            data[i+1] = depth;
+            data[i+2] = depth;
+            data[i+3] = 255;
+        }
+        
+        ctx.putImageData(imgData, 0, 0);
+        
+        // Slightly blur the fallback map for smoother 3D displacement
+        // (Using an offscreen canvas trick)
+        const blurCanvas = document.createElement('canvas');
+        blurCanvas.width = canvas.width;
+        blurCanvas.height = canvas.height;
+        const blurCtx = blurCanvas.getContext('2d');
+        blurCtx.filter = 'blur(8px)';
+        blurCtx.drawImage(canvas, 0, 0);
+        
+        blurCanvas.toBlob((blob) => {
+            callback(URL.createObjectURL(blob));
+        });
+    };
+    img.src = imgSrc;
+}
+
+btnGenerate.addEventListener('click', async () => {
+    if (isProcessing || !originalImageUrl) return;
+    
+    isProcessing = true;
+    btnGenerate.classList.add('hidden');
+    processingStatus.classList.remove('hidden');
+    processingStatus.classList.add('flex');
+    progressBar.style.width = '5%';
+    
+    // Attempt to load AI model
+    const modelReady = await initModel();
+    
+    if (modelReady) {
+        // Run True AI processing
+        try {
+            processingText.innerText = 'AI generating Depth Map...';
+            progressBar.style.width = '50%';
+            
+            const output = await depthEstimator(originalImageUrl);
+            progressBar.style.width = '90%';
+            
+            const depthImage = output.depth;
+            const canvas = document.createElement('canvas');
+            canvas.width = depthImage.width;
+            canvas.height = depthImage.height;
+            const ctx = canvas.getContext('2d');
+            const imgData = ctx.createImageData(depthImage.width, depthImage.height);
+            
+            let min = Infinity, max = -Infinity;
+            for (let i = 0; i < depthImage.data.length; ++i) {
+                let val = depthImage.data[i];
+                if (val < min) min = val;
+                if (val > max) max = val;
+            }
+            
+            const range = max - min;
+            for (let i = 0; i < depthImage.data.length; ++i) {
+                let normalized = (depthImage.data[i] - min) / range;
+                let val = Math.floor(normalized * 255);
+                
+                let idx = i * 4;
+                imgData.data[idx] = val;
+                imgData.data[idx+1] = val;
+                imgData.data[idx+2] = val;
+                imgData.data[idx+3] = 255;
+            }
+            
+            ctx.putImageData(imgData, 0, 0);
+            canvas.toBlob((blob) => {
+                depthMapUrl = URL.createObjectURL(blob);
+                showResults();
+            });
+            
+        } catch (error) {
+            console.error("Inference error:", error);
+            showNotification('AI Error, using fallback...', 'error');
+            // Fallback if inference fails
+            runFallback();
+        }
+    } else {
+        // Fallback if model fails to load
+        runFallback();
+    }
+});
+
+function runFallback() {
+    processingText.innerText = 'Using fallback processing...';
+    progressBar.style.width = '70%';
+    generateFallbackDepthMap(originalImageUrl, (url) => {
+        depthMapUrl = url;
+        showResults();
+    });
+}
+
+function resetProcessing() {
+    isProcessing = false;
+    btnGenerate.classList.remove('hidden');
+    processingStatus.classList.add('hidden');
+    processingStatus.classList.remove('flex');
+}
+
+function showResults() {
+    progressBar.style.width = '100%';
+    processingText.innerText = 'Rendering 3D View...';
+    
+    setTimeout(() => {
+        viewPreview.classList.add('hidden');
+        viewResults.classList.remove('hidden');
+        viewResults.classList.add('flex');
+        
+        resultOriginal.src = originalImageUrl;
+        resultDepthmap.src = depthMapUrl;
+        
+        init3DViewer(originalImageUrl, depthMapUrl);
+        resetProcessing();
+        showNotification('3D conversion complete!', 'success');
+        
+        // Add to history visually
+        addToHistory(originalImageUrl);
+    }, 500);
+}
+
+// 3D Rendering (Three.js)
+let scene, camera, renderer, planeMesh;
+
+let controls;
+function init3DViewer(imgUrl, depthUrl) {
+    const hint = document.getElementById('viewer-hint');
+    container3D.innerHTML = '';
+    if (hint) container3D.appendChild(hint);
+    
+    const width = container3D.clientWidth;
+    const height = container3D.clientHeight;
+    
+    scene = new THREE.Scene();
+    
+    camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+    camera.position.set(0, 0, 1.2);
+    
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    container3D.appendChild(renderer.domElement);
+    
+    controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.enableZoom = true;
+    
+    const textureLoader = new THREE.TextureLoader();
+    
+    Promise.all([
+        new Promise(resolve => textureLoader.load(imgUrl, resolve)),
+        new Promise(resolve => textureLoader.load(depthUrl, resolve))
+    ]).then(([colorTex, depthTex]) => {
+        const imgAspect = colorTex.image.width / colorTex.image.height;
+        let pWidth = 1;
+        let pHeight = 1;
+        
+        if (imgAspect > 1) {
+            pHeight = 1 / imgAspect;
+        } else {
+            pWidth = imgAspect;
+        }
+        
+        const geometry = new THREE.PlaneGeometry(pWidth, pHeight, 512, 512);
+        
+        const material = new THREE.ShaderMaterial({
+            uniforms: {
+                colorTexture: { value: colorTex },
+                depthTexture: { value: depthTex },
+                displacementScale: { value: 0.15 }
+            },
+            vertexShader: `
+                uniform sampler2D depthTexture;
+                uniform float displacementScale;
+                varying vec2 vUv;
+                
+                void main() {
+                    vUv = uv;
+                    float depth = texture2D(depthTexture, uv).r;
+                    vec3 newPosition = position;
+                    // True 3D extrusion along the Z axis
+                    newPosition.z += depth * displacementScale;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(newPosition, 1.0);
+                }
+            `,
+            fragmentShader: `
+                uniform sampler2D colorTexture;
+                varying vec2 vUv;
+                
+                void main() {
+                    gl_FragColor = texture2D(colorTexture, vUv);
+                }
+            `,
+            side: THREE.DoubleSide
+        });
+        
+        planeMesh = new THREE.Mesh(geometry, material);
+        // Center rotation slightly back
+        planeMesh.position.z = -0.075;
+        scene.add(planeMesh);
+        
+        animate();
+    });
+    
+    window.addEventListener('resize', () => {
+        if (!container3D) return;
+        const w = container3D.clientWidth;
+        const h = container3D.clientHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+    });
+    
+    function animate() {
+        requestAnimationFrame(animate);
+        if (controls) controls.update();
+        renderer.render(scene, camera);
+    }
+}
+
+// Download Handlers
+document.getElementById('btn-download-depth').addEventListener('click', () => {
+    if (!depthMapUrl) return;
+    const a = document.createElement('a');
+    a.href = depthMapUrl;
+    a.download = 'depth-map.png';
+    a.click();
+});
+
+document.getElementById('btn-download-3d').addEventListener('click', () => {
+    if (!renderer) return;
+    renderer.render(scene, camera);
+    const dataURL = renderer.domElement.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = dataURL;
+    a.download = '3d-view-snapshot.png';
+    a.click();
+});
+
+document.getElementById('btn-share').addEventListener('click', () => {
+    if (navigator.share) {
+        navigator.share({
+            title: 'DepthVision AI - 3D Conversion',
+            text: 'Check out my 3D conversion generated with DepthVision AI!',
+            url: window.location.href
+        }).catch(console.error);
+    } else {
+        showNotification('Web Share API not supported in your browser.', 'error');
+    }
+});
+
+// Simple History UI
+function addToHistory(url) {
+    const historySection = document.getElementById('history-section');
+    const container = document.getElementById('history-container');
+    
+    historySection.classList.remove('hidden');
+    
+    const img = document.createElement('img');
+    img.src = url;
+    img.className = 'w-16 h-16 object-cover rounded-lg border-2 border-transparent hover:border-primary cursor-pointer transition-colors flex-shrink-0';
+    img.onclick = () => {
+        fetch(url).then(res => res.blob()).then(blob => {
+            handleFileSelect(new File([blob], 'history-image.jpg', { type: 'image/jpeg' }));
+        });
+    };
+    
+    container.insertBefore(img, container.firstChild);
+}
+
+// Init
+initTheme();
+    </script>
+</body>
+</html>
